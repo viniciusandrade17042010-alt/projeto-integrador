@@ -1,9 +1,8 @@
 import mysql from 'mysql2/promise';
 import dotenv from 'dotenv';
 
-dotenv.config(); // Carrega as variáveis do arquivo .env
+dotenv.config(); 
 
-// Criação e exportação direta do Pool de Conexões
 const conexao = mysql.createPool({
     host: process.env.DB_HOST,
     user: process.env.DB_USER,
