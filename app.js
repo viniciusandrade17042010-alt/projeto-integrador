@@ -129,7 +129,7 @@ app.delete("/cliente/:id", async (req, res) => {
 app.post('/carrinho', async (req, res) => {
   try {
     const { id_cliente, id_produto, quantidade } = req.body;
-
+    console.log(req.body)
     // Validação básica de entrada para garantir dados corretos
     if (!id_cliente || !id_produto || !quantidade || quantidade <= 0) {
       return res.status(400).json({ message: "Dados inválidos. Verifique o cliente, o produto e se a quantidade é maior que zero." });

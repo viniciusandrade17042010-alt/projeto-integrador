@@ -103,11 +103,12 @@ async function adicionarAoCarrinho(id_produto) {
     abrirModal('modal-auth');
     return;
   }
-
+  const dados = { id_cliente: usuarioLogado.id_cliente, id_produto, quantidade: 1 };
+  console.log(dados)
   await fetch(`${API_URL}/carrinho`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id_cliente: usuarioLogado.id_cliente, id_produto })
+    body: JSON.stringify(dados)
   });
 
   carregarCarrinho();
@@ -129,6 +130,8 @@ async function carregarCarrinho() {
   itens.forEach(item => {
     somaTotal += Number(item.preco) * item.quantidade;
     qtdTotal += item.quantidade;
+
+    
 
     const li = document.createElement('li');
     li.className = 'item-carrinho';
@@ -195,3 +198,47 @@ document.getElementById('busca').addEventListener('input', function() {
 
 function abrirModal(id) { document.getElementById(id).style.display = 'flex'; }
 function fecharModal(id) { document.getElementById(id).style.display = 'none'; }
+
+
+
+const container = document.getElementById("lista-produtos");
+
+async function carregarProdutos() {
+  try {
+    const resposta = await fetch(`${API_URL}/produto`, {
+      method: "GET"
+    });
+
+    if (!resposta.ok) {
+      throw new Error("Erro ao buscar produtos");
+    }
+
+    const produtos = await resposta.json();
+
+    container.innerHTML = produtos.map(produto => `
+      <div class="card" data-categoria="${produto.categoria}">
+        <h2>${produto.nome_produto}</h2>
+
+        <img src="${produto.caminho_imagem}" alt="${produto.nome_produto}">
+
+        <p>Categoria: ${produto.categoria}</p>
+
+        <p class="preco">
+          Preço: R$ ${Number(produto.preco).toFixed(2).replace(".", ",")}
+        </p>
+
+        <button
+          class="btn-adicionar"
+          onclick="adicionarAoCarrinho(${produto.id_produto})">
+          Adicionar ao carrinho
+        </button>
+      </div>
+    `).join("");
+
+  } catch (erro) {
+    console.error("Erro ao carregar produtos:", erro);
+    container.innerHTML = "<p>Erro ao carregar produtos.</p>";
+  }
+}
+
+carregarProdutos();

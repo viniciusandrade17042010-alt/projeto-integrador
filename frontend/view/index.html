@@ -61,10 +61,10 @@
   </nav>
 
   <!-- VITRINE DE PRODUTOS (IDs 1 a 6 batendo com a tabela 'produto') -->
-  <main class="container-produtos">
+  <!-- <main class="container-produtos">
     <div class="card" data-categoria="Física">
       <h2>Conjunto eletromagnetismo</h2>
-      <img src="images/Conjuto eletromagnetismo_fisica.webp" alt="Conjunto eletromagnetismo">
+      <img src="../images/Conjuto eletromagnetismo_fisica.webp" alt="Conjunto eletromagnetismo">
       <p>Categoria: Física</p>
       <p class="preco">Preço: R$ 42,00</p>
       <button class="btn-adicionar" onclick="adicionarAoCarrinho(1)">Adicionar ao carrinho</button>
@@ -72,7 +72,7 @@
 
     <div class="card" data-categoria="Óptica">
       <h2>Conjunto Lentes</h2>
-      <img src="images/Conjuto optica.webp" alt="Conjunto Lentes">
+      <img src="../images/Conjuto optica.webp" alt="Conjunto Lentes">
       <p>Categoria: Óptica</p>
       <p class="preco">Preço: R$ 67,00</p>
       <button class="btn-adicionar" onclick="adicionarAoCarrinho(2)">Adicionar ao carrinho</button>
@@ -80,7 +80,7 @@
 
     <div class="card" data-categoria="Robótica">
       <h2>Kit Arduíno</h2>
-      <img src="images/kit robotica.webp" alt="Kit Arduíno">
+      <img src="../images/Kit equipamentos arduíno_robotica.webp" alt="Kit Arduíno">
       <p>Categoria: Robótica</p>
       <p class="preco">Preço: R$ 777,00</p>
       <button class="btn-adicionar" onclick="adicionarAoCarrinho(3)">Adicionar ao carrinho</button>
@@ -88,7 +88,7 @@
 
     <div class="card" data-categoria="Física">
       <h2>Kit lançamento Horizontal</h2>
-      <img src="images/Kit lancamentoHorizontal_fisica.webp" alt="Kit lançamento Horizontal">
+      <img src="../images/Kit lancamentoHorizontal_fisica.webp" alt="Kit lançamento Horizontal">
       <p>Categoria: Física</p>
       <p class="preco">Preço: R$ 777,00</p>
       <button class="btn-adicionar" onclick="adicionarAoCarrinho(4)">Adicionar ao carrinho</button>
@@ -96,7 +96,7 @@
 
     <div class="card" data-categoria="Robótica">
       <h2>Kit equipamentos Arduíno</h2>
-      <img src="images/Kit equipamentos arduíno_robotica.webp" alt="Kit equipamentos Arduíno">
+      <img src="../images/kit robotica.webp" alt="Kit equipamentos Arduíno">
       <p>Categoria: Robótica</p>
       <p class="preco">Preço: R$ 777,00</p>
       <button class="btn-adicionar" onclick="adicionarAoCarrinho(5)">Adicionar ao carrinho</button>
@@ -104,13 +104,16 @@
 
     <div class="card" data-categoria="Óptica">
       <h2>Kit microscópio</h2>
-      <img src="images/microscopio_optica.webp" alt="Kit microscópio">
+      <img src="../images/microscopio_optica.webp" alt="Kit microscópio">
       <p>Categoria: Óptica</p>
       <p class="preco">Preço: R$ 777,00</p>
       <button class="btn-adicionar" onclick="adicionarAoCarrinho(6)">Adicionar ao carrinho</button>
     </div>
-  </main>
+  </main> -->
 
+  <main class="container-produtos" id="lista-produtos">
+ 
+  </main>
   <!-- MODAL: LOGIN E CRIAR CONTA -->
   <div id="modal-auth" class="modal">
     <div class="modal-conteudo">
@@ -161,6 +164,7 @@
     </div>
   </div>
 
+  <div id="teste"></div>
   <footer>© 2026 Projeto Integrador - Turma DS1A</footer>
 
   <script src="script.js"></script>
