@@ -1,9 +1,54 @@
+// Configuracao da API e das chaves usadas para persistir a sessao no navegador.
 const API_URL = 'http://localhost:3000';
-let usuarioLogado = JSON.parse(localStorage.getItem('usuario')) || null;
+const TOKEN_KEY = 'token_sessao';
+const USER_KEY = 'usuario';
+
+// Recupera o usuario salvo e limpa dados inconsistentes antes de iniciar a pagina.
+function carregarUsuarioLocal() {
+  if (!localStorage.getItem(TOKEN_KEY)) {
+    localStorage.removeItem(USER_KEY);
+    return null;
+  }
+  try {
+    return JSON.parse(localStorage.getItem(USER_KEY)) || null;
+  } catch {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    return null;
+  }
+}
+
+let usuarioLogado = carregarUsuarioLocal();
+let categoriaAtual = 'Todos';
+let termoBusca = '';
+
+// Centraliza as requisicoes e envia o token de autenticacao quando ele existir.
+async function apiFetch(url, options = {}) {
+  const headers = new Headers(options.headers || {});
+  const token = localStorage.getItem(TOKEN_KEY);
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  try {
+    return await fetch(url, { ...options, headers });
+  } catch (erro) {
+    if (erro instanceof TypeError) {
+      throw new Error('Não foi possível conectar à API. Verifique se ela está em execução.');
+    }
+    throw erro;
+  }
+}
+
+async function lerResposta(resposta) {
+  // Converte a resposta JSON e transforma falhas HTTP em erros apresentados ao usuario.
+  const dados = await resposta.json();
+  if (!resposta.ok) {
+    throw new Error(dados.message || dados.erro || 'A solicitação falhou.');
+  }
+  return dados;
+}
 
 window.onload = () => {
   atualizarInterfaceUsuario();
-  if (usuarioLogado) carregarCarrinho();
+  if (usuarioLogado) carregarCarrinho().catch(mostrarErro);
 };
 
 // --- CARROSSEL ---
@@ -26,26 +71,25 @@ function alternarAuth(tipo) {
 async function fazerCadastro(e) {
   e.preventDefault();
   const payload = {
-    nome: document.getElementById('cad-nome').value,
-    cpf: document.getElementById('cad-cpf').value,
-    email: document.getElementById('cad-email').value,
-    telefone: document.getElementById('cad-telefone').value,
-    endereco: document.getElementById('cad-endereco').value,
+    nome: document.getElementById('cad-nome').value.trim(),
+    cpf: document.getElementById('cad-cpf').value.trim(),
+    email: document.getElementById('cad-email').value.trim(),
+    telefone: document.getElementById('cad-telefone').value.trim(),
+    endereco: document.getElementById('cad-endereco').value.trim(),
     senha: document.getElementById('cad-senha').value
   };
 
-  const res = await fetch(`${API_URL}/cliente`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
-
-  const dados = await res.json();
-  if (res.ok) {
-    alert(dados.message || 'Conta criada com sucesso!');
+  try {
+    const dados = await lerResposta(await apiFetch(`${API_URL}/cliente`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }));
+    alert(dados.message || 'Conta criada com sucesso! Entre com seus dados.');
     alternarAuth('login');
-  } else {
-    alert(dados.erro || dados.message || 'Erro ao cadastrar');
+  } catch (erro) {
+    console.error('Erro ao cadastrar cliente:', erro);
+    mostrarErro(erro);
   }
 }
 
@@ -54,29 +98,42 @@ async function fazerLogin(e) {
   const email = document.getElementById('login-email').value;
   const senha = document.getElementById('login-senha').value;
 
-  const res = await fetch(`${API_URL}/cliente/login`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, senha })
-  });
-
-  const dados = await res.json();
-  if (res.ok) {
+  try {
+    const dados = await lerResposta(await apiFetch(`${API_URL}/cliente/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, senha })
+    }));
+    localStorage.setItem(TOKEN_KEY, dados.token);
     usuarioLogado = dados.usuario;
-    localStorage.setItem('usuario', JSON.stringify(usuarioLogado));
+    localStorage.setItem(USER_KEY, JSON.stringify(usuarioLogado));
     atualizarInterfaceUsuario();
-    carregarCarrinho();
+    await carregarCarrinho().catch(erro => {
+      console.error('Erro ao carregar o carrinho após login:', erro);
+      mostrarErro(erro);
+    });
     fecharModal('modal-auth');
-  } else {
-    alert(dados.erro || 'E-mail ou senha inválidos!');
+  } catch (erro) {
+    console.error('Erro ao realizar login:', erro);
+    mostrarErro(erro);
   }
 }
 
 function logout() {
   usuarioLogado = null;
-  localStorage.removeItem('usuario');
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
   atualizarInterfaceUsuario();
   document.getElementById('contador-carrinho').textContent = '0';
+  document.getElementById('lista-carrinho').replaceChildren();
+  document.getElementById('valor-total').textContent = '0,00';
+}
+
+function mostrarErro(erro) {
+  const mensagem = erro instanceof Error
+    ? erro.message
+    : 'Não foi possível conectar à API. Verifique se ela está em execução.';
+  alert(mensagem);
 }
 
 function atualizarInterfaceUsuario() {
@@ -84,7 +141,7 @@ function atualizarInterfaceUsuario() {
   const btnAuth = document.getElementById('btn-abrir-auth');
   const btnSair = document.getElementById('btn-sair');
 
-  if (usuarioLogado) {
+  if (usuarioLogado && usuarioLogado.nome) {
     saudacao.textContent = `Olá, ${usuarioLogado.nome.split(' ')[0]}`;
     saudacao.style.display = 'inline';
     btnAuth.style.display = 'none';
@@ -103,69 +160,120 @@ async function adicionarAoCarrinho(id_produto) {
     abrirModal('modal-auth');
     return;
   }
-  const dados = { id_cliente: usuarioLogado.id_cliente, id_produto, quantidade: 1 };
-  console.log(dados)
-  await fetch(`${API_URL}/carrinho`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(dados)
-  });
 
-  carregarCarrinho();
+  try {
+    const dados = await lerResposta(await apiFetch(`${API_URL}/carrinho`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id_produto, quantidade: 1 })
+    }));
+    alert(dados.message);
+    await carregarCarrinho();
+  } catch (erro) {
+    console.error('Erro ao adicionar item ao carrinho:', erro);
+    mostrarErro(erro);
+  }
 }
 
 async function carregarCarrinho() {
   if (!usuarioLogado) return;
-  const res = await fetch(`${API_URL}/carrinho/${usuarioLogado.id_cliente}`);
-  const itens = await res.json();
+  const itens = await lerResposta(await apiFetch(
+    `${API_URL}/carrinho/${usuarioLogado.id_cliente}`
+  ));
+  if (!Array.isArray(itens)) throw new Error('A API retornou um carrinho inválido.');
 
   const lista = document.getElementById('lista-carrinho');
-  const contador = document.getElementById('contador-carrinho');
-  const totalEl = document.getElementById('valor-total');
-
-  lista.innerHTML = '';
-  let somaTotal = 0;
+  const linhas = [];
+  let somaTotalCentavos = 0;
   let qtdTotal = 0;
 
-  itens.forEach(item => {
-    somaTotal += Number(item.preco) * item.quantidade;
-    qtdTotal += item.quantidade;
-
-    
+  // Monta os elementos visuais e calcula os totais exibidos no carrinho.
+  for (const item of itens) {
+    const quantidade = Number(item.quantidade);
+    const precoCentavos = Math.round(Number(item.preco) * 100);
+    somaTotalCentavos += precoCentavos * quantidade;
+    qtdTotal += quantidade;
 
     const li = document.createElement('li');
     li.className = 'item-carrinho';
-    li.innerHTML = `
-      <div>
-        <strong>${item.nome_produto}</strong><br>
-        <small>R$ ${Number(item.preco).toFixed(2).replace('.', ',')} cada</small>
-      </div>
-      <div class="controles-qtd">
-        <button class="btn-qtd" onclick="alterarQuantidade(${item.id_carrinho}, ${item.quantidade - 1})">-</button>
-        <span>${item.quantidade}</span>
-        <button class="btn-qtd" onclick="alterarQuantidade(${item.id_carrinho}, ${item.quantidade + 1})">+</button>
-        <button class="btn-excluir" onclick="excluirItem(${item.id_carrinho})">Excluir</button>
-      </div>
-    `;
-    lista.appendChild(li);
-  });
 
-  contador.textContent = qtdTotal;
-  totalEl.textContent = somaTotal.toFixed(2).replace('.', ',');
+    const detalhes = document.createElement('div');
+    const nome = document.createElement('strong');
+    nome.textContent = item.nome_produto;
+    const preco = document.createElement('small');
+    preco.textContent = `R$ ${(precoCentavos / 100).toFixed(2).replace('.', ',')} cada`;
+    detalhes.append(nome, document.createElement('br'), preco);
+
+    const controles = document.createElement('div');
+    controles.className = 'controles-qtd';
+    const diminuir = document.createElement('button');
+    diminuir.className = 'btn-qtd';
+    diminuir.textContent = '-';
+    diminuir.setAttribute('aria-label', 'Diminuir quantidade');
+    diminuir.disabled = quantidade <= 1;
+    diminuir.addEventListener('click', () => alterarQuantidade(item.id_carrinho, quantidade - 1));
+
+    const valorQuantidade = document.createElement('span');
+    valorQuantidade.textContent = quantidade;
+
+    const aumentar = document.createElement('button');
+    aumentar.className = 'btn-qtd';
+    aumentar.textContent = '+';
+    aumentar.setAttribute('aria-label', 'Aumentar quantidade');
+    aumentar.addEventListener('click', () => alterarQuantidade(item.id_carrinho, quantidade + 1));
+
+    const excluir = document.createElement('button');
+    excluir.className = 'btn-excluir';
+    excluir.textContent = 'Excluir';
+    excluir.addEventListener('click', () => excluirItem(item.id_carrinho));
+
+    controles.append(diminuir, valorQuantidade, aumentar, excluir);
+    li.append(detalhes, controles);
+    linhas.push(li);
+  }
+
+  lista.replaceChildren(...linhas);
+  document.getElementById('contador-carrinho').textContent = qtdTotal;
+  document.getElementById('valor-total').textContent =
+    (somaTotalCentavos / 100).toFixed(2).replace('.', ',');
 }
 
 async function alterarQuantidade(id_carrinho, novaQtd) {
-  await fetch(`${API_URL}/carrinho/${id_carrinho}`, {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ quantidade: novaQtd })
-  });
-  carregarCarrinho();
+  try {
+    await lerResposta(await apiFetch(`${API_URL}/carrinho/${id_carrinho}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ quantidade: novaQtd })
+    }));
+    await carregarCarrinho();
+  } catch (erro) {
+    mostrarErro(erro);
+  }
 }
 
 async function excluirItem(id_carrinho) {
-  await fetch(`${API_URL}/carrinho/${id_carrinho}`, { method: 'DELETE' });
-  carregarCarrinho();
+  try {
+    await lerResposta(await apiFetch(`${API_URL}/carrinho/${id_carrinho}`, { method: 'DELETE' }));
+    await carregarCarrinho();
+  } catch (erro) {
+    mostrarErro(erro);
+  }
+}
+
+async function finalizarCompra() {
+  if (!window.confirm('Registrar o pedido e baixar o estoque? Nenhum pagamento será processado.')) {
+    return;
+  }
+
+  try {
+    const pedido = await lerResposta(await apiFetch(`${API_URL}/carrinho/finalizar`, {
+      method: 'POST'
+    }));
+    alert(`${pedido.message}\nPedido #${pedido.id_pedido} — R$ ${Number(pedido.valor_total).toFixed(2).replace('.', ',')}`);
+    await carregarCarrinho();
+  } catch (erro) {
+    mostrarErro(erro);
+  }
 }
 
 function abrirCarrinho() {
@@ -174,26 +282,33 @@ function abrirCarrinho() {
     abrirModal('modal-auth');
     return;
   }
-  carregarCarrinho();
+  carregarCarrinho().catch(mostrarErro);
   abrirModal('modal-carrinho');
 }
 
 // --- FILTROS E BUSCA ---
 function filtrarCategoria(categoria, botao) {
+  categoriaAtual = categoria;
   document.querySelectorAll('.btn-cat').forEach(b => b.classList.remove('ativo'));
   botao.classList.add('ativo');
+  aplicarFiltros();
+}
 
+function aplicarFiltros() {
+  // O produto permanece visivel somente quando atende categoria e texto de busca.
   document.querySelectorAll('.card').forEach(card => {
-    card.style.display = (categoria === 'Todos' || card.dataset.categoria === categoria) ? 'flex' : 'none';
+    const correspondeCategoria =
+      categoriaAtual === 'Todos' || card.dataset.categoria === categoriaAtual;
+    const correspondeBusca = card.querySelector('h2').textContent
+      .toLocaleLowerCase()
+      .includes(termoBusca);
+    card.style.display = correspondeCategoria && correspondeBusca ? 'flex' : 'none';
   });
 }
 
 document.getElementById('busca').addEventListener('input', function() {
-  const termo = this.value.toLowerCase();
-  document.querySelectorAll('.card').forEach(card => {
-    const titulo = card.querySelector('h2').textContent.toLowerCase();
-    card.style.display = titulo.includes(termo) ? 'flex' : 'none';
-  });
+  termoBusca = this.value.trim().toLocaleLowerCase();
+  aplicarFiltros();
 });
 
 function abrirModal(id) { document.getElementById(id).style.display = 'flex'; }
@@ -204,40 +319,46 @@ function fecharModal(id) { document.getElementById(id).style.display = 'none'; }
 const container = document.getElementById("lista-produtos");
 
 async function carregarProdutos() {
+  // Busca os produtos da API e cria dinamicamente os cards da vitrine.
   try {
-    const resposta = await fetch(`${API_URL}/produto`, {
-      method: "GET"
+    const produtos = await lerResposta(await apiFetch(`${API_URL}/produto`));
+    if (!Array.isArray(produtos)) throw new Error('A API retornou uma lista de produtos inválida.');
+
+    const cards = produtos.map(produto => {
+      const card = document.createElement('article');
+      card.className = 'card';
+      card.dataset.categoria = produto.categoria || '';
+
+      const titulo = document.createElement('h2');
+      titulo.textContent = produto.nome_produto;
+
+      const imagem = document.createElement('img');
+      imagem.alt = produto.nome_produto || 'Produto';
+      if (produto.caminho_imagem) imagem.src = produto.caminho_imagem;
+
+      const categoria = document.createElement('p');
+      categoria.textContent = `Categoria: ${produto.categoria || 'Sem categoria'}`;
+
+      const preco = document.createElement('p');
+      preco.className = 'preco';
+      preco.textContent = `Preço: R$ ${Number(produto.preco).toFixed(2).replace('.', ',')}`;
+
+      const botao = document.createElement('button');
+      botao.className = 'btn-adicionar';
+      botao.textContent = 'Adicionar ao carrinho';
+      botao.addEventListener('click', () => adicionarAoCarrinho(produto.id_produto));
+
+      card.append(titulo, imagem, categoria, preco, botao);
+      return card;
     });
 
-    if (!resposta.ok) {
-      throw new Error("Erro ao buscar produtos");
-    }
-
-    const produtos = await resposta.json();
-
-    container.innerHTML = produtos.map(produto => `
-      <div class="card" data-categoria="${produto.categoria}">
-        <h2>${produto.nome_produto}</h2>
-
-        <img src="${produto.caminho_imagem}" alt="${produto.nome_produto}">
-
-        <p>Categoria: ${produto.categoria}</p>
-
-        <p class="preco">
-          Preço: R$ ${Number(produto.preco).toFixed(2).replace(".", ",")}
-        </p>
-
-        <button
-          class="btn-adicionar"
-          onclick="adicionarAoCarrinho(${produto.id_produto})">
-          Adicionar ao carrinho
-        </button>
-      </div>
-    `).join("");
-
+    container.replaceChildren(...cards);
+    aplicarFiltros();
   } catch (erro) {
     console.error("Erro ao carregar produtos:", erro);
-    container.innerHTML = "<p>Erro ao carregar produtos.</p>";
+    const mensagem = document.createElement('p');
+    mensagem.textContent = 'Não foi possível carregar os produtos. Tente novamente mais tarde.';
+    container.replaceChildren(mensagem);
   }
 }
 

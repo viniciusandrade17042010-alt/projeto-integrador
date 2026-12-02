@@ -1,15 +1,24 @@
+// Operacoes SQL dos itens pendentes no carrinho.
 import conexao from '../config/db.js';
 
 export const CarrinhoModel = {
   async buscarItemClienteProduto(id_cliente, id_produto) {
-    const sql = 'SELECT id_carrinho, quantidade FROM carrinho_de_compra WHERE id_cliente = ? AND id_produto = ?';
+    const sql = `
+      SELECT id_carrinho, quantidade
+      FROM carrinho_de_compra
+      WHERE id_cliente = ? AND id_produto = ? AND status_produto = 'PENDENTE'
+    `;
     const [rows] = await conexao.query(sql, [id_cliente, id_produto]);
     return rows[0];
   },
 
-  async buscarPorId(id_carrinho) {
-    const sql = 'SELECT id_produto FROM carrinho_de_compra WHERE id_carrinho = ?';
-    const [rows] = await conexao.query(sql, [id_carrinho]);
+  async buscarPorId(id_carrinho, id_cliente) {
+    const sql = `
+      SELECT id_produto
+      FROM carrinho_de_compra
+      WHERE id_carrinho = ? AND id_cliente = ? AND status_produto = 'PENDENTE'
+    `;
+    const [rows] = await conexao.query(sql, [id_carrinho, id_cliente]);
     return rows[0];
   },
 
@@ -19,9 +28,13 @@ export const CarrinhoModel = {
     return resposta.insertId;
   },
 
-  async atualizarQuantidade(id_carrinho, quantidade) {
-    const sql = 'UPDATE carrinho_de_compra SET quantidade = ? WHERE id_carrinho = ?';
-    const [resposta] = await conexao.query(sql, [quantidade, id_carrinho]);
+  async atualizarQuantidade(id_carrinho, quantidade, id_cliente) {
+    const sql = `
+      UPDATE carrinho_de_compra
+      SET quantidade = ?
+      WHERE id_carrinho = ? AND id_cliente = ? AND status_produto = 'PENDENTE'
+    `;
+    const [resposta] = await conexao.query(sql, [quantidade, id_carrinho, id_cliente]);
     return resposta.affectedRows > 0;
   },
 
@@ -31,15 +44,18 @@ export const CarrinhoModel = {
              (c.quantidade * p.preco) AS subtotal
       FROM carrinho_de_compra c
       INNER JOIN produto p ON c.id_produto = p.id_produto
-      WHERE c.id_cliente = ?
+      WHERE c.id_cliente = ? AND c.status_produto = 'PENDENTE'
     `;
     const [resposta] = await conexao.query(sql, [id_cliente]);
     return resposta;
   },
 
-  async removerItem(id_carrinho) {
-    const sql = 'DELETE FROM carrinho_de_compra WHERE id_carrinho = ?';
-    const [resposta] = await conexao.query(sql, [id_carrinho]);
+  async removerItem(id_carrinho, id_cliente) {
+    const sql = `
+      DELETE FROM carrinho_de_compra
+      WHERE id_carrinho = ? AND id_cliente = ? AND status_produto = 'PENDENTE'
+    `;
+    const [resposta] = await conexao.query(sql, [id_carrinho, id_cliente]);
     return resposta.affectedRows > 0;
   }
 };

@@ -1,11 +1,13 @@
+// Configura o servidor Express, seus middlewares e o registro das rotas.
 import express from 'express';
 import cors from 'cors';
 import routes from './routes/index.js';
 import { errorHandler } from './middlewares/tratarErro.js';
 
 const app = express();
-const PORTA = 3000;
+const PORTA = Number(process.env.PORT) || 3000;
 
+// Interpreta JSON e permite chamadas realizadas pelo frontend.
 app.use(express.json());
 app.use(cors());
 

@@ -1,3 +1,4 @@
+// Agrupa as rotas da API em um unico roteador principal.
 import { Router } from 'express';
 import clienteRoutes from './clienteRoutes.js';
 import produtoRoutes from './produtoRoutes.js';

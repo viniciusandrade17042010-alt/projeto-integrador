@@ -1,28 +1,27 @@
-import conexao from '../config/db.js'; // Ajuste para '../db.js' se mantiver na raiz
+// Operacoes SQL relacionadas ao cadastro e autenticacao de clientes.
+import conexao from '../config/db.js';
 
 export const ClienteModel = {
-  async criar({ nome, cpf, email, telefone, endereco, senha }) {
+  async criar({ nome, cpf, email, telefone, endereco, senhaHash }) {
     const sql = 'INSERT INTO cliente (nome, cpf, email, telefone, endereco, senha_hash) VALUES (?, ?, ?, ?, ?, ?)';
-    const [resposta] = await conexao.query(sql, [nome, cpf, email, telefone, endereco, senha]);
+    const [resposta] = await conexao.query(sql, [nome, cpf, email, telefone, endereco, senhaHash]);
     return resposta.insertId;
   },
 
-  async autenticar(email, senha) {
-    const sql = 'SELECT id_cliente, nome, email FROM cliente WHERE email = ? AND senha_hash = ?';
-    const [resultado] = await conexao.query(sql, [email, senha]);
+  async autenticar(email) {
+    const sql = 'SELECT id_cliente, nome, email, senha_hash FROM cliente WHERE email = ?';
+    const [resultado] = await conexao.query(sql, [email]);
     return resultado[0];
-  },
-
-  async listarTodos() {
-    const sql = 'SELECT id_cliente, nome, cpf, email, telefone, endereco, data_cadastro FROM cliente';
-    const [resposta] = await conexao.query(sql);
-    return resposta;
   },
 
   async buscarPorId(id) {
-    const sql = 'SELECT id_cliente, nome, cpf, email, telefone, endereco, data_cadastro FROM cliente WHERE id_cliente = ?';
+    const sql = 'SELECT id_cliente, nome, cpf, email, telefone, endereco, data_criacao FROM cliente WHERE id_cliente = ?';
     const [resultado] = await conexao.query(sql, [id]);
     return resultado[0];
+  },
+
+  async atualizarSenhaHash(id, senhaHash) {
+    await conexao.query('UPDATE cliente SET senha_hash = ? WHERE id_cliente = ?', [senhaHash, id]);
   },
 
   async atualizar(id, { nome, cpf, email, telefone, endereco }) {

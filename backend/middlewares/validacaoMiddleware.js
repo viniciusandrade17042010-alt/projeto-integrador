@@ -1,3 +1,4 @@
+// Valida parametros numericos recebidos nas rotas da API.
 import { isValidId } from '../utils/validacoes.js';
 
 export const validarParamId = (nomeParam = 'id') => {

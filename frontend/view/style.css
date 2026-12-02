@@ -1,3 +1,4 @@
+/* Reset global: padroniza tamanho das caixas e tipografia. */
 * {
   box-sizing: border-box;
   margin: 0;
@@ -5,6 +6,7 @@
   font-family: Arial, sans-serif;
 }
 
+/* Fundo e espacamento reservados para o cabecalho e o rodape fixos. */
 body {
   background-color: #F8FAFC;
   padding-top: 100px; /* Espaço para o cabeçalho fixo */
