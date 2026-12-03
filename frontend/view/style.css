@@ -281,6 +281,72 @@ section img, .card img {
   gap: 10px;
 }
 
+.rotulo-pagamento {
+  display: block;
+  margin: 12px 0 6px;
+  text-align: left;
+  font-weight: bold;
+}
+
+.forma-pagamento {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  background: white;
+}
+
+.aviso-simulacao {
+  margin: 8px 0 12px;
+  color: #475569;
+  font-size: 13px;
+}
+
+.modal-pedidos {
+  width: 620px;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+
+.lista-pedidos {
+  display: grid;
+  gap: 12px;
+  text-align: left;
+}
+
+.pedido-card {
+  padding: 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+}
+
+.pedido-card h3 {
+  margin-bottom: 8px;
+  color: #166534;
+}
+
+.secao-pedidos-titulo {
+  margin: 18px 0 8px;
+  text-align: left;
+  color: #166534;
+}
+
+.pedido-card p {
+  margin: 4px 0;
+}
+
+.pedido-total {
+  font-weight: bold;
+}
+
+.pedido-itens {
+  margin: 10px 0 0 18px;
+}
+
+.pedido-itens li {
+  margin-top: 5px;
+}
+
 .controles-qtd {
   display: flex;
   align-items: center;

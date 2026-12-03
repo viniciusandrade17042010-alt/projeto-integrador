@@ -75,7 +75,7 @@ export const CarrinhoController = {
       const pedido = await finalizarPedido(req.usuario.id_cliente);
       return res.status(201).json({
         ...pedido,
-        message: 'Pedido registrado. Nenhum pagamento foi processado.'
+        message: 'Pedido registrado. O pagamento está pendente; nenhuma cobrança real foi feita.'
       });
     } catch (error) {
       if (!error.statusCode || error.statusCode >= 500) {

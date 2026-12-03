@@ -140,16 +140,19 @@ function atualizarInterfaceUsuario() {
   const saudacao = document.getElementById('saudacao-usuario');
   const btnAuth = document.getElementById('btn-abrir-auth');
   const btnSair = document.getElementById('btn-sair');
+  const btnPedidos = document.getElementById('btn-pedidos');
 
   if (usuarioLogado && usuarioLogado.nome) {
     saudacao.textContent = `Olá, ${usuarioLogado.nome.split(' ')[0]}`;
     saudacao.style.display = 'inline';
     btnAuth.style.display = 'none';
     btnSair.style.display = 'inline-flex';
+    btnPedidos.style.display = 'inline-flex';
   } else {
     saudacao.style.display = 'none';
     btnAuth.style.display = 'inline-flex';
     btnSair.style.display = 'none';
+    btnPedidos.style.display = 'none';
   }
 }
 
@@ -261,16 +264,134 @@ async function excluirItem(id_carrinho) {
 }
 
 async function finalizarCompra() {
-  if (!window.confirm('Registrar o pedido e baixar o estoque? Nenhum pagamento será processado.')) {
+  if (!window.confirm('Registrar este pedido e reservar o estoque? O pagamento ficará pendente e poderá ser simulado depois. Nenhuma cobrança real será feita.')) {
     return;
   }
 
   try {
-    const pedido = await lerResposta(await apiFetch(`${API_URL}/carrinho/finalizar`, {
+    await lerResposta(await apiFetch(`${API_URL}/carrinho/finalizar`, {
       method: 'POST'
     }));
-    alert(`${pedido.message}\nPedido #${pedido.id_pedido} — R$ ${Number(pedido.valor_total).toFixed(2).replace('.', ',')}`);
     await carregarCarrinho();
+    fecharModal('modal-carrinho');
+    await carregarPedidos();
+    abrirModal('modal-pedidos');
+  } catch (erro) {
+    mostrarErro(erro);
+  }
+}
+
+function formatarMoeda(valor) {
+  return `R$ ${Number(valor).toFixed(2).replace('.', ',')}`;
+}
+
+async function carregarPedidos() {
+  const pedidos = await lerResposta(await apiFetch(`${API_URL}/pedido`));
+  if (!Array.isArray(pedidos)) throw new Error('A API retornou uma lista de pedidos inválida.');
+
+  const pendentes = pedidos.filter(pedido => pedido.status_pagamento === 'PENDENTE');
+  const pagos = pedidos.filter(pedido => pedido.status_pagamento !== 'PENDENTE');
+  const listaPendentes = document.getElementById('pedidos-pendentes');
+  const listaPagos = document.getElementById('pedidos-pagos');
+  listaPendentes.replaceChildren(...(pendentes.length
+    ? pendentes.map(pedido => criarCartaoPedido(pedido, true))
+    : [criarMensagemLista('Nenhum pedido aguardando pagamento.')]));
+  listaPagos.replaceChildren(...(pagos.length
+    ? pagos.map(pedido => criarCartaoPedido(pedido, false))
+    : [criarMensagemLista('Os pedidos pagos aparecerão aqui.')]));
+}
+
+function criarMensagemLista(mensagem) {
+  const vazio = document.createElement('p');
+  vazio.textContent = mensagem;
+  return vazio;
+}
+
+function criarCartaoPedido(pedido, permitirPagamento) {
+    const cartao = document.createElement('article');
+    cartao.className = 'pedido-card';
+
+    const titulo = document.createElement('h3');
+    titulo.textContent = `Pedido #${pedido.id_pedido}`;
+    const pagamento = document.createElement('p');
+    pagamento.textContent = pedido.status_pagamento === 'APROVADO_SIMULADO'
+      ? 'Pagamento aprovado (simulação)'
+      : 'Aguardando pagamento';
+    const forma = document.createElement('p');
+    forma.textContent = pedido.forma_pagamento === 'PIX_SIMULADO'
+      ? 'Forma: Pix (simulação)'
+      : pedido.forma_pagamento === 'CARTAO_SIMULADO'
+        ? 'Forma: Cartão (simulação)'
+        : 'Forma de pagamento não informada';
+    const data = document.createElement('p');
+    const dataPedido = new Date(pedido.data_pedido);
+    data.textContent = `Data: ${Number.isNaN(dataPedido.getTime()) ? 'não informada' : dataPedido.toLocaleString('pt-BR')}`;
+    const total = document.createElement('p');
+    total.className = 'pedido-total';
+    total.textContent = `Total: ${formatarMoeda(pedido.valor_total)}`;
+
+    const itens = document.createElement('ul');
+    itens.className = 'pedido-itens';
+    for (const item of pedido.itens) {
+      const linha = document.createElement('li');
+      linha.textContent = `${item.nome_produto} — ${item.quantidade} × ${formatarMoeda(item.preco_unitario)} = ${formatarMoeda(item.subtotal)}`;
+      itens.append(linha);
+    }
+
+    cartao.append(titulo, pagamento, forma, data, total, itens);
+
+    if (permitirPagamento) {
+      const rotulo = document.createElement('label');
+      rotulo.className = 'rotulo-pagamento';
+      rotulo.textContent = 'Forma de pagamento (simulação)';
+      const seletor = document.createElement('select');
+      seletor.className = 'forma-pagamento';
+      const opcaoPix = document.createElement('option');
+      opcaoPix.value = 'PIX_SIMULADO';
+      opcaoPix.textContent = 'Pix (simulação)';
+      const opcaoCartao = document.createElement('option');
+      opcaoCartao.value = 'CARTAO_SIMULADO';
+      opcaoCartao.textContent = 'Cartão (simulação)';
+      seletor.append(opcaoPix, opcaoCartao);
+      rotulo.append(seletor);
+
+      const pagar = document.createElement('button');
+      pagar.className = 'btn-adicionar';
+      pagar.textContent = 'Pagar (simulação)';
+      pagar.addEventListener('click', () => pagarPedido(pedido.id_pedido, seletor.value));
+      cartao.append(rotulo, pagar);
+    }
+
+    return cartao;
+}
+
+async function pagarPedido(id_pedido, forma_pagamento) {
+  const nomeForma = forma_pagamento === 'PIX_SIMULADO' ? 'Pix' : 'Cartão';
+  if (!window.confirm(`Simular pagamento do pedido #${id_pedido} com ${nomeForma}? Nenhuma cobrança real será feita.`)) {
+    return;
+  }
+
+  try {
+    await lerResposta(await apiFetch(`${API_URL}/pedido/${id_pedido}/pagar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ forma_pagamento })
+    }));
+    await carregarPedidos();
+  } catch (erro) {
+    mostrarErro(erro);
+  }
+}
+
+async function abrirPedidos() {
+  if (!usuarioLogado) {
+    alert('Faça login para consultar seus pedidos.');
+    abrirModal('modal-auth');
+    return;
+  }
+  try {
+    await carregarPedidos();
+    abrirModal('modal-pedidos');
   } catch (erro) {
     mostrarErro(erro);
   }

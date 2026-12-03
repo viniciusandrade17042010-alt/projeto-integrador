@@ -3,6 +3,7 @@ import { Router } from 'express';
 import clienteRoutes from './clienteRoutes.js';
 import produtoRoutes from './produtoRoutes.js';
 import carrinhoRoutes from './carrinhoRoutes.js';
+import pedidoRoutes from './pedidoRoutes.js';
 
 const router = Router();
 
@@ -13,5 +14,6 @@ router.get('/', (req, res) => {
 router.use('/cliente', clienteRoutes);
 router.use('/produto', produtoRoutes);
 router.use('/carrinho', carrinhoRoutes);
+router.use('/pedido', pedidoRoutes);
 
 export default router;

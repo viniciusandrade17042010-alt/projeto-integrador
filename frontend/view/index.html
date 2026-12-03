@@ -28,6 +28,10 @@
         Sair
       </button>
 
+      <button id="btn-pedidos" class="btn-conta" style="display:none;" onclick="abrirPedidos()">
+        Meus pedidos
+      </button>
+
       <button class="btn-carrinho" onclick="abrirCarrinho()">
         <i class="fa-solid fa-cart-shopping"></i>
         <span id="contador-carrinho">0</span>
@@ -110,7 +114,21 @@
       <p class="total" style="margin: 15px 0; font-size: 18px;">
         <strong>Total: R$ <span id="valor-total">0,00</span></strong>
       </p>
-      <button class="btn-adicionar" onclick="finalizarCompra()">Registrar pedido (sem pagamento)</button>
+      <p class="aviso-simulacao">Ao registrar o pedido, o estoque é reservado. Você poderá simular o pagamento depois em “Meus pedidos”. Nenhuma cobrança real será feita.</p>
+      <button class="btn-adicionar" onclick="finalizarCompra()">Registrar pedido</button>
+    </div>
+  </div>
+
+  <!-- MODAL: PEDIDOS REGISTRADOS E PAGAMENTOS SIMULADOS -->
+  <div id="modal-pedidos" class="modal">
+    <div class="modal-conteudo modal-pedidos">
+      <span class="fechar" onclick="fecharModal('modal-pedidos')">×</span>
+      <h2>Meus pedidos</h2>
+      <p class="aviso-simulacao">Os pagamentos exibidos são apenas simulações, sem cobrança real.</p>
+      <h3 class="secao-pedidos-titulo">Aguardando pagamento</h3>
+      <div id="pedidos-pendentes" class="lista-pedidos"></div>
+      <h3 class="secao-pedidos-titulo">Histórico de pedidos pagos</h3>
+      <div id="pedidos-pagos" class="lista-pedidos"></div>
     </div>
   </div>
 

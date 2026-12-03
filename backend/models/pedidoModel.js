@@ -1,10 +1,40 @@
-// Finaliza o carrinho em uma transacao: pedido, itens e baixa de estoque.
+// Finaliza o carrinho em uma transacao e mantém o pagamento pendente até a simulação.
 import conexao from '../config/db.js';
 
 function criarErro(statusCode, message) {
   const error = new Error(message);
   error.statusCode = statusCode;
   return error;
+}
+
+function agruparPedidos(rows) {
+  const pedidos = new Map();
+
+  for (const row of rows) {
+    let pedido = pedidos.get(row.id_pedido);
+    if (!pedido) {
+      pedido = {
+        id_pedido: row.id_pedido,
+        valor_total: row.valor_total,
+        status_pagamento: row.status_pagamento,
+        forma_pagamento: row.forma_pagamento,
+        data_pedido: row.data_pedido,
+        itens: []
+      };
+      pedidos.set(row.id_pedido, pedido);
+    }
+
+    if (row.id_item_pedido !== null) {
+      pedido.itens.push({
+        nome_produto: row.nome_produto,
+        quantidade: row.quantidade,
+        preco_unitario: row.preco_unitario,
+        subtotal: row.subtotal
+      });
+    }
+  }
+
+  return [...pedidos.values()];
 }
 
 export async function finalizarPedido(id_cliente) {
@@ -45,7 +75,9 @@ export async function finalizarPedido(id_cliente) {
 
     const valorTotal = Number((totalCentavos / 100).toFixed(2));
     const [pedido] = await conexaoTransacao.query(
-      'INSERT INTO pedido_compra (id_cliente, valor_total) VALUES (?, ?)',
+      `INSERT INTO pedido_compra
+        (id_cliente, valor_total, status_pagamento)
+       VALUES (?, ?, 'PENDENTE')`,
       [id_cliente, valorTotal]
     );
 
@@ -87,7 +119,12 @@ export async function finalizarPedido(id_cliente) {
 
     await conexaoTransacao.commit();
     transacaoIniciada = false;
-    return { id_pedido: pedido.insertId, valor_total: valorTotal };
+    return {
+      id_pedido: pedido.insertId,
+      valor_total: valorTotal,
+      status_pagamento: 'PENDENTE',
+      forma_pagamento: null
+    };
   } catch (error) {
     if (transacaoIniciada) {
       try {
@@ -100,4 +137,57 @@ export async function finalizarPedido(id_cliente) {
   } finally {
     conexaoTransacao.release();
   }
+}
+
+export async function pagarPedidoSimulado(id_cliente, id_pedido, formaPagamento) {
+  const [resultado] = await conexao.query(`
+    UPDATE pedido_compra
+    SET status_pagamento = 'APROVADO_SIMULADO', forma_pagamento = ?
+    WHERE id_cliente = ? AND id_pedido = ? AND status_pagamento = 'PENDENTE'
+  `, [formaPagamento, id_cliente, id_pedido]);
+
+  if (resultado.affectedRows === 1) {
+    return {
+      id_pedido,
+      status_pagamento: 'APROVADO_SIMULADO',
+      forma_pagamento: formaPagamento
+    };
+  }
+
+  const [pedidos] = await conexao.query(
+    'SELECT status_pagamento FROM pedido_compra WHERE id_cliente = ? AND id_pedido = ?',
+    [id_cliente, id_pedido]
+  );
+  if (pedidos.length === 0) return null;
+
+  const error = new Error('Este pedido já foi pago na simulação.');
+  error.statusCode = 409;
+  throw error;
+}
+
+export async function listarPedidosCliente(id_cliente) {
+  const [rows] = await conexao.query(`
+    SELECT p.id_pedido, p.valor_total, p.status_pagamento, p.forma_pagamento,
+           p.data_pedido, i.id_item_pedido, i.nome_produto, i.quantidade,
+           i.preco_unitario, i.subtotal
+    FROM pedido_compra p
+    LEFT JOIN item_pedido i ON i.id_pedido = p.id_pedido
+    WHERE p.id_cliente = ?
+    ORDER BY p.data_pedido DESC, p.id_pedido DESC
+  `, [id_cliente]);
+
+  return agruparPedidos(rows);
+}
+
+export async function buscarPedidoCliente(id_cliente, id_pedido) {
+  const [rows] = await conexao.query(`
+    SELECT p.id_pedido, p.valor_total, p.status_pagamento, p.forma_pagamento,
+           p.data_pedido, i.id_item_pedido, i.nome_produto, i.quantidade,
+           i.preco_unitario, i.subtotal
+    FROM pedido_compra p
+    LEFT JOIN item_pedido i ON i.id_pedido = p.id_pedido
+    WHERE p.id_cliente = ? AND p.id_pedido = ?
+  `, [id_cliente, id_pedido]);
+
+  return agruparPedidos(rows)[0];
 }

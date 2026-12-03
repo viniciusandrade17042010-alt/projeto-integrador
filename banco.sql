@@ -141,10 +141,18 @@ CREATE TABLE IF NOT EXISTS pedido_compra (
     id_pedido INT AUTO_INCREMENT PRIMARY KEY,
     id_cliente INT NOT NULL,
     valor_total DECIMAL(10,2) NOT NULL,
+    status_pagamento ENUM('PENDENTE', 'APROVADO_SIMULADO') NOT NULL DEFAULT 'PENDENTE',
+    forma_pagamento ENUM('PIX_SIMULADO', 'CARTAO_SIMULADO') NULL,
     data_pedido TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_pedido_cliente
         FOREIGN KEY (id_cliente) REFERENCES cliente(id_cliente)
 );
+
+ALTER TABLE pedido_compra
+    ADD COLUMN IF NOT EXISTS status_pagamento
+        ENUM('PENDENTE', 'APROVADO_SIMULADO') NOT NULL DEFAULT 'PENDENTE',
+    ADD COLUMN IF NOT EXISTS forma_pagamento
+        ENUM('PIX_SIMULADO', 'CARTAO_SIMULADO') NULL;
 
 CREATE TABLE IF NOT EXISTS item_pedido (
     id_item_pedido INT AUTO_INCREMENT PRIMARY KEY,
